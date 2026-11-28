@@ -29,6 +29,12 @@ fn nal_type(nal: &[u8]) -> u8 {
     nal.first().map_or(0, |b| b & 0x1f)
 }
 
+/// Whether an access unit holds an IDR slice. Since SteamOS's kernel 7.2 the
+/// encoder no longer sets V4L2_BUF_FLAG_KEYFRAME, though IDRs still come.
+pub fn is_keyframe(au: &[u8]) -> bool {
+    nal_units(au).any(|n| nal_type(n) == 5)
+}
+
 /// SPS and PPS from an access unit (the encoder prepends them to every keyframe).
 pub fn parameter_sets(au: &[u8]) -> Option<(&[u8], &[u8])> {
     let sps = nal_units(au).find(|n| nal_type(n) == 7)?;
@@ -176,6 +182,13 @@ mod tests {
         let (sps, pps) = parameter_sets(&au).unwrap();
         assert_eq!((sps, pps), (&[0x67, 1, 2][..], &[0x68, 3][..]));
         assert_eq!(to_sample(&au), [0, 0, 0, 3, 0x65, 4, 5]);
+    }
+
+    #[test]
+    fn keyframes_are_told_from_the_stream() {
+        assert!(is_keyframe(&[0, 0, 0, 1, 0x67, 1, 0, 0, 1, 0x68, 2, 0, 0, 1, 0x65, 3]));
+        assert!(!is_keyframe(&[0, 0, 0, 1, 0x41, 3]));
+        assert!(!is_keyframe(&[0, 0, 0, 1, 0x67, 1, 0, 0, 1, 0x68, 2]));
     }
 
     #[test]

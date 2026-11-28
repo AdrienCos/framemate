@@ -12,6 +12,7 @@ use std::os::unix::fs::OpenOptionsExt;
 
 use anyhow::{Context, Result, bail};
 
+use crate::fmp4;
 use crate::v4l2::{self, Format, Mapping, StreamParm, TYPE_CAPTURE_MPLANE, TYPE_OUTPUT_MPLANE, fourcc};
 
 const CID_B_FRAMES: u32 = 0x0099_09ca;
@@ -181,7 +182,8 @@ impl Encoder {
             let (start, end) = (buf.data_offset as usize, buf.bytesused as usize);
             if end > start {
                 let data = &self.captures[buf.index as usize].as_slice()[start..end];
-                sink(data, buf.flags & v4l2::BUF_FLAG_KEYFRAME != 0);
+                let keyframe = buf.flags & v4l2::BUF_FLAG_KEYFRAME != 0 || fmp4::is_keyframe(data);
+                sink(data, keyframe);
                 delivered += 1;
             }
             if buf.flags & v4l2::BUF_FLAG_LAST == 0 {
