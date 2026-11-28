@@ -13,12 +13,12 @@ HOST="${FRAME_HOST:-steamos@frame.local}"
 UNIT=framemate-agent-dev
 TARGET=aarch64-unknown-linux-musl
 REMOTE_BIN='.local/lib/framemate/framemate-agent'
-# Absolute path: `ssh` is often aliased (e.g. kitty's ssh kitten).
+# `command`: `ssh` is often aliased (e.g. kitty's ssh kitten), and the function below shadows it.
 read -ra SSH_OPTS <<< "${FRAME_SSH_OPTS:-}"
-ssh() { /usr/bin/ssh "${SSH_OPTS[@]}" "$HOST" "$@"; }
+ssh() { command ssh "${SSH_OPTS[@]}" "$HOST" "$@"; }
 
 case "${1:-deploy}" in
-  logs) exec /usr/bin/ssh "${SSH_OPTS[@]}" "$HOST" journalctl --user -u "$UNIT" -f -n 50 ;;
+  logs) exec ssh "${SSH_OPTS[@]}" "$HOST" journalctl --user -u "$UNIT" -f -n 50 ;;
   stop) ssh systemctl --user stop "$UNIT"; exit ;;
   deploy) ;;
   *) echo "usage: $0 [deploy|logs|stop]" >&2; exit 2 ;;
@@ -30,7 +30,7 @@ cargo build --release --target "$TARGET" -p framemate-agent
 # The installed (Flatpak) service would hold port 7380; start it again with
 # `systemctl --user start framemate-agent` when done.
 ssh "mkdir -p \$(dirname $REMOTE_BIN); systemctl --user stop framemate-agent $UNIT 2>/dev/null; systemctl --user reset-failed $UNIT 2>/dev/null; true"
-/usr/bin/scp -q "${SSH_OPTS[@]}" "target/$TARGET/release/framemate-agent" "$HOST:$REMOTE_BIN"
+command scp -q "${SSH_OPTS[@]}" "target/$TARGET/release/framemate-agent" "$HOST:$REMOTE_BIN"
 # Share the Flatpak's config + state dirs: same API token, same remembered devices.
 ssh "systemd-run --user --unit=$UNIT --collect -p Restart=on-failure -p RestartSec=2 \
   --setenv=XDG_CONFIG_HOME=\$HOME/.var/app/dev.framemate.Agent/config \

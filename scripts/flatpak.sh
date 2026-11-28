@@ -54,8 +54,8 @@ echo "Built $BUNDLE"
 
 [[ "${1:-}" == install ]] || exit 0
 
-ssh() { /usr/bin/ssh "${SSH_OPTS[@]}" "$HOST" "$@"; }
-/usr/bin/scp -q "${SSH_OPTS[@]}" "$BUNDLE" "$HOST:/tmp/framemate-agent.flatpak"
+ssh() { command ssh "${SSH_OPTS[@]}" "$HOST" "$@"; }
+command scp -q "${SSH_OPTS[@]}" "$BUNDLE" "$HOST:/tmp/framemate-agent.flatpak"
 # Same steps as scripts/install.sh. The dev unit from deploy.sh would hold the ports.
 ssh "systemctl --user stop framemate-agent-dev 2>/dev/null; \
   flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo && \
